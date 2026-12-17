@@ -129,7 +129,25 @@ PY
 curl -fsS -b "${COOKIE}" "http://127.0.0.1:${TEST_PORT}/api/models" | grep -q '"bundles"'
 echo "    models API OK"
 
-echo "==> 6. Testing same-port HTTP+HTTPS multiplexing"
+echo "==> 6. Testing fnOS Gateway Unix socket (/app/h3-studio/)"
+GW_SOCK="${TMP}/target/gateway.sock"
+[ -S "${GW_SOCK}" ] || { echo "missing gateway socket: ${GW_SOCK}" >&2; exit 1; }
+# 无飞牛头应拒绝 403
+gw_noauth="$(curl -s --unix-socket "${GW_SOCK}" -o /dev/null -w '%{http_code}' "http://localhost/app/h3-studio/")"
+[ "${gw_noauth}" = "403" ] || { echo "expected 403 without X-Trim headers, got ${gw_noauth}" >&2; exit 1; }
+# 非管理员应拒绝 403（默认 admin）
+gw_nonadmin="$(curl -s --unix-socket "${GW_SOCK}" -H "X-Trim-Userid: 1001" -H "X-Trim-Isadmin: false" -o /dev/null -w '%{http_code}' "http://localhost/app/h3-studio/")"
+[ "${gw_nonadmin}" = "403" ] || { echo "expected 403 for non-admin, got ${gw_nonadmin}" >&2; exit 1; }
+# 裸前缀应 302 补末尾斜杠
+gw_redir="$(curl -s --unix-socket "${GW_SOCK}" -H "X-Trim-Userid: 1000" -H "X-Trim-Isadmin: true" -o /dev/null -w '%{http_code}' "http://localhost/app/h3-studio")"
+[ "${gw_redir}" = "302" ] || { echo "expected 302 for /app/h3-studio, got ${gw_redir}" >&2; exit 1; }
+# 管理员免密直通 SPA 和 API，且资源均为相对路径
+curl -fsS --unix-socket "${GW_SOCK}" -H "X-Trim-Userid: 1000" -H "X-Trim-Isadmin: true" "http://localhost/app/h3-studio/" | grep -q './assets/'
+curl -fsS --unix-socket "${GW_SOCK}" -H "X-Trim-Userid: 1000" -H "X-Trim-Isadmin: true" "http://localhost/app/h3-studio/api/auth/status" | grep -q '"viaGateway":true'
+curl -fsS --unix-socket "${GW_SOCK}" -H "X-Trim-Userid: 1000" -H "X-Trim-Isadmin: true" "http://localhost/app/h3-studio/api/hardware" | grep -q '"vulkanOk":true'
+echo "    fnOS Gateway socket + X-Trim auth + /app/h3-studio/ prefix OK"
+
+echo "==> 7. Testing same-port HTTP+HTTPS multiplexing"
 kill -TERM "${SERVER_PID}" 2>/dev/null || true
 wait "${SERVER_PID}" 2>/dev/null || true
 SERVER_PID=""

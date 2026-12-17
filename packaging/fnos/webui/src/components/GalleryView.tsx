@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Clapperboard, Download, Trash2, RotateCcw, X, RefreshCw } from 'lucide-react';
-import { formatBytes } from '../api';
+import { apiUrl, formatBytes } from '../api';
 import type { GalleryItem, GenerationParams } from '../types';
 
 interface Props {
@@ -50,9 +50,10 @@ export function GalleryView({ items, onRefresh, onDelete, onReloadParams }: Prop
                 className="aspect-video bg-black relative cursor-pointer overflow-hidden"
               >
                 <video
-                  src={item.url}
+                  src={apiUrl(item.url)}
                   muted
                   loop
+                  playsInline
                   preload="metadata"
                   onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
                   onMouseLeave={(e) => {
@@ -96,7 +97,7 @@ export function GalleryView({ items, onRefresh, onDelete, onReloadParams }: Prop
                   )}
                   <div className="flex items-center gap-1">
                     <a
-                      href={`${item.url}?download=1`}
+                      href={`${apiUrl(item.url)}?download=1`}
                       className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/[0.08]"
                       title="下载"
                     >
@@ -124,26 +125,33 @@ export function GalleryView({ items, onRefresh, onDelete, onReloadParams }: Prop
       {selected && (
         <div
           onClick={() => setSelected(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card rounded-2xl max-w-4xl w-full overflow-hidden"
+            className="glass-card rounded-2xl max-w-4xl w-full max-h-[92dvh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-white/[0.08]">
               <span className="text-xs font-mono text-zinc-300 truncate">{selected.filename}</span>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="bg-black max-h-[65vh] flex items-center justify-center">
-              <video src={selected.url} controls autoPlay loop className="max-h-[65vh] w-full object-contain" />
+            <div className="bg-black max-h-[58dvh] flex items-center justify-center">
+              <video
+                src={apiUrl(selected.url)}
+                controls
+                autoPlay
+                loop
+                playsInline
+                className="max-h-[58dvh] w-full object-contain"
+              />
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-4 sm:p-5 space-y-3">
               {selected.meta?.prompt && (
                 <p className="text-xs text-zinc-200 leading-relaxed whitespace-pre-wrap">{selected.meta.prompt}</p>
               )}
@@ -168,7 +176,7 @@ export function GalleryView({ items, onRefresh, onDelete, onReloadParams }: Prop
                     </button>
                   )}
                   <a
-                    href={`${selected.url}?download=1`}
+                    href={`${apiUrl(selected.url)}?download=1`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.08] text-zinc-100"
                   >
                     <Download className="w-3.5 h-3.5" />

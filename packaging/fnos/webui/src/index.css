@@ -5,9 +5,12 @@
     color-scheme: dark;
   }
 
+  html,
   body {
     background-color: #090b10;
     color: #e6e9f2;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
     font-family:
       "Inter",
       "PingFang SC",
@@ -16,6 +19,15 @@
       system-ui,
       -apple-system,
       sans-serif;
+  }
+
+  /* 防止 iOS Safari 聚焦输入框时自动缩放页面 */
+  @media (max-width: 639px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   ::-webkit-scrollbar {
@@ -58,4 +70,16 @@
   outline: none;
   border-color: rgba(245, 158, 11, 0.65);
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

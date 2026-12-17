@@ -39,15 +39,17 @@ packaging/fnos/
 
 ## 飞牛 fnOS 打包与运行注意事项（已踩坑与实测）
 
-1. **同端口 HTTP + HTTPS 复用**：在 Node 24 下必须用 `net.createServer({ pauseOnConnect: true })` 配合 `socket.once('readable', () => socket.read(1))` 窥探首字节（`0x16` 为 TLS ClientHello）。若省略 `pauseOnConnect` 或使用 `socket.once('data')`，流进入 flowing 模式会导致 `TLSSocket` 丢掉 ClientHello 而握手超时（已在 `20261210-2` 修复并写入 `smoke_test.sh`）。
-2. **大文件上传超时**：HTTP/HTTPS Server 必须设置 `requestTimeout = 0`、`timeout = 0`，避免上传大体积 LoRA/视频素材或长 SSE 连接被默认超时断开。
-3. **自签名证书 SAN**：生成 ECDSA P-256 自签名证书时过滤掉 `fe80::` IPv6 链路本地地址，只保留有效局域网/回环 IP 与主机名。
-4. **授权目录与 Trim-ACL**：
+1. **飞牛网关 + FN Connect 原生支持**：`fnos/app/ui/config` 配置 `gatewayPrefix: "/app/h3-studio"`、`gatewaySocket: "gateway.sock"`、`url: "/app/h3-studio/"`；Node 服务同时监听 `${TRIM_APPDEST}/gateway.sock`（`0666`）与直连端口，网关入口校验 `X-Trim-Isadmin` / `X-Trim-Userid` 免二次登录；前端采用 `base: './'` + `apiUrl()` 相对路径解析，一套静态资源同时兼容直连 `/` 与网关 `/app/h3-studio/`。
+2. **移动端适配**：`< lg` 自动切换为固定底部 5-Tab 导航栏（适配 `safe-area-inset-bottom`）、顶部常显显卡胶囊与退出按钮、关键帧删除按钮触屏常显、窄屏单列排布、`< 640px` 表单 16px 字号防 iOS Safari 自动放大。
+3. **同端口 HTTP + HTTPS 复用**：在 Node 24 下必须用 `net.createServer({ pauseOnConnect: true })` 配合 `socket.once('readable', () => socket.read(1))` 窥探首字节（`0x16` 为 TLS ClientHello）。若省略 `pauseOnConnect` 或使用 `socket.once('data')`，流进入 flowing 模式会导致 `TLSSocket` 丢掉 ClientHello 而握手超时（已在 `20261210-2` 修复并写入 `smoke_test.sh`）。
+4. **大文件上传超时**：HTTP/HTTPS Server 必须设置 `requestTimeout = 0`、`timeout = 0`，避免上传大体积 LoRA/视频素材或长 SSE 连接被默认超时断开。
+5. **自签名证书 SAN**：生成 ECDSA P-256 自签名证书时过滤掉 `fe80::` IPv6 链路本地地址，只保留有效局域网/回环 IP 与主机名。
+6. **授权目录与 Trim-ACL**：
    - 模型目录设为“授权目录”时，在飞牛「应用设置 → 授权目录」授权 `H3-Studio` 的上一级目录（例如 `/vol1/1000/Model`）或 `H3-Studio` 本身均可，应用自动落盘到 `<授权目录>/H3-Studio/h3`。
    - 若通过 SSH 以 `root` 手动拷贝模型进授权目录，不会继承 Trim-ACL，需要补权限：`uid=$(id -u h3-studio); find /vol1/1000/Model/H3-Studio -mindepth 1 -exec /usr/trim/bin/trimacl -m "a:u:${uid}:rwxpdDaAeEc:sfd" {} \;`。
-5. **更新安装向导重放保护**：`cmd/common` 的 `apply_install_settings` 在 `settings.env` 与 `.auth.json` 已存在时不覆盖现有配置与密码；`wizard/config` 所有选项默认“保持不变”。
-6. **无非法符号链接**：飞牛安装器会遍历目录读 ACL，悬空、绝对路径或越界符号链接会触发错误码 `10234`；`build.sh` 打包前会自动拦截。
-7. **本地构建产物保留**：`dist/` 目录默认只保留最新 2 个版本的 `.fpk`。
+7. **更新安装向导重放保护**：`cmd/common` 的 `apply_install_settings` 在 `settings.env` 与 `.auth.json` 已存在时不覆盖现有配置与密码；`wizard/config` 所有选项默认“保持不变”。
+8. **无非法符号链接**：飞牛安装器会遍历目录读 ACL，悬空、绝对路径或越界符号链接会触发错误码 `10234`；`build.sh` 打包前会自动拦截。
+9. **本地构建产物保留**：`dist/` 目录默认只保留最新 2 个版本的 `.fpk`。
 
 ## 常用构建与验证命令
 

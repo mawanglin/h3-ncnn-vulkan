@@ -4,7 +4,23 @@
         "items": [
             {
                 "type": "tips",
-                "helpText": "H3 Studio 网页端口直接对外提供服务，<b>必须设置访问密码</b>：任何能访问该端口的人都可以使用这台 NAS 上的显卡生成音视频。安装完成后点飞牛桌面上的「@DISPLAY_NAME@」图标，或直接访问 <b>http://NAS-IP:端口</b>，输入下面的用户名和密码登录。全显卡一包通吃（支持 NVIDIA / AMD / Intel Vulkan 显卡），登录后可在网页「显卡与设置」里自由切换<b>自动选择</b>或<b>指定机器上的某款显卡</b>。模型、LoRA 与生成的作品保存在共享文件夹「@SHARE@」中，卸载应用不会删除。"
+                "helpText": "推荐通过<b>飞牛桌面图标</b>打开（走飞牛网关，自动复用飞牛登录，<b>直接支持 FN Connect 外网访问</b>，无需再次输入密码）。同时也会保留局域网直连端口（<b>http://NAS-IP:端口</b>，需要下方设置的用户名和密码登录）。全显卡一包通吃（NVIDIA / AMD / Intel），登录后可在网页「显卡与设置」切换<b>自动选择</b>或<b>指定本机某款显卡</b>。模型、LoRA 与作品保存在共享文件夹「@SHARE@」中，卸载不会删除。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_gateway_access",
+                "label": "飞牛网关访问权限（桌面图标 / FN Connect）",
+                "initValue": "admin",
+                "options": [
+                    {
+                        "label": "仅飞牛管理员（推荐）",
+                        "value": "admin"
+                    },
+                    {
+                        "label": "所有飞牛登录用户",
+                        "value": "all"
+                    }
+                ]
             },
             {
                 "type": "text",

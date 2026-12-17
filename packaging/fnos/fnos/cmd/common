@@ -69,7 +69,7 @@ apply_install_settings() {
 }
 
 apply_wizard_settings() {
-    local cur_port=47841 cur_user=admin cur_endpoint="https://hf-mirror.com" cur_ms="" cur_models=own cur_https=off
+    local cur_port=47841 cur_user=admin cur_endpoint="https://hf-mirror.com" cur_ms="" cur_models=own cur_https=off cur_gw=admin
     if [ -r "${SETTINGS_FILE}" ]; then
         # shellcheck source=/dev/null
         . "${SETTINGS_FILE}"
@@ -79,16 +79,18 @@ apply_wizard_settings() {
         cur_ms="${H3_FPK_SOURCE:-}"
         cur_models="${H3_FPK_MODELS:-${cur_models}}"
         cur_https="${H3_FPK_HTTPS:-${cur_https}}"
+        cur_gw="${H3_FPK_GATEWAY_ACCESS:-${cur_gw}}"
     fi
     keep() { [ -z "$1" ] || [ "$1" = "keep" ]; }
 
     local port="${wizard_port:-}" user="${wizard_username:-}" source="${wizard_source:-}" custom="${wizard_endpoint:-}"
-    local models="${wizard_models:-}" https="${wizard_https:-}"
+    local models="${wizard_models:-}" https="${wizard_https:-}" gw="${wizard_gateway_access:-}"
     local endpoint="${cur_endpoint}" ms="${cur_ms}"
     keep "${port}" && port="${cur_port}"
     keep "${user}" && user="${cur_user}"
     keep "${models}" && models="${cur_models}"
     keep "${https}" && https="${cur_https}"
+    keep "${gw}" && gw="${cur_gw}"
 
     [[ "${port}" =~ ^[0-9]+$ ]] && [ "${port}" -ge 1024 ] && [ "${port}" -le 65535 ] \
         || fail "端口无效：${port}"
@@ -108,6 +110,7 @@ apply_wizard_settings() {
     fi
     [[ "${models}" =~ ^(own|shared)$ ]] || fail "模型目录设置无效：${models}"
     [[ "${https}" =~ ^(on|off)$ ]] || fail "HTTPS 设置无效：${https}"
+    [[ "${gw}" =~ ^(admin|all)$ ]] || fail "网关权限设置无效：${gw}"
 
     mkdir -p "${TRIM_PKGVAR}/home"
     fix_owner "${TRIM_PKGVAR}"
@@ -130,6 +133,7 @@ apply_wizard_settings() {
         echo "H3_FPK_SOURCE='${ms}'"
         echo "H3_FPK_MODELS=${models}"
         echo "H3_FPK_HTTPS=${https}"
+        echo "H3_FPK_GATEWAY_ACCESS=${gw}"
     } > "${SETTINGS_FILE}"
     fix_owner "${TRIM_PKGVAR}"
 }

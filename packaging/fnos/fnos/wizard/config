@@ -4,7 +4,27 @@
         "items": [
             {
                 "type": "tips",
-                "helpText": "<b>每项默认都是“保持不变”或留空</b>，只修改你主动更改的项。显卡自动/指定切换、LoRA 与默认推理预算请直接在 H3 Studio 网页的「显卡与设置」里修改（即时生效，无需重启）。"
+                "helpText": "<b>每项默认都是“保持不变”或留空</b>，只修改你主动更改的项。支持通过飞牛桌面图标 / FN Connect 网关访问，也支持局域网直连端口。显卡自动/指定切换、LoRA 与默认推理预算请直接在 H3 Studio 网页的「显卡与设置」里修改（即时生效，无需重启）。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_gateway_access",
+                "label": "飞牛网关访问权限（桌面图标 / FN Connect）",
+                "initValue": "keep",
+                "options": [
+                    {
+                        "label": "保持不变",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "仅飞牛管理员（推荐）",
+                        "value": "admin"
+                    },
+                    {
+                        "label": "所有飞牛登录用户",
+                        "value": "all"
+                    }
+                ]
             },
             {
                 "type": "text",

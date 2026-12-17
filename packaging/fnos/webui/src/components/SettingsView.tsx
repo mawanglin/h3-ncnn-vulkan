@@ -379,7 +379,7 @@ export function SettingsView({ hardware, config, onRefreshHardware, onConfigSave
             <h3 className="text-base font-semibold text-white">默认推理与内存预算</h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs text-zinc-400 mb-1">默认 RAM 预算 (MiB，0=自动)</label>
               <input
@@ -450,7 +450,7 @@ export function SettingsView({ hardware, config, onRefreshHardware, onConfigSave
 
           <div>
             <label className="block text-xs text-zinc-400 mb-1">默认输出封装格式</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {(['webm', 'mkv'] as const).map((fmt) => (
                 <button
                   key={fmt}
@@ -541,11 +541,12 @@ export function SettingsView({ hardware, config, onRefreshHardware, onConfigSave
             )}
           </div>
 
-          <div className="pt-2 flex items-center justify-between">
-            <div className="text-[11px] text-zinc-500 inline-flex items-center gap-1.5">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-[11px] text-zinc-500 inline-flex flex-wrap items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-emerald-400/80" />
               版本 {hardware?.runtime.appVersion || 'dev'} ·{' '}
-              {hardware?.runtime.httpsEnabled ? 'HTTPS 已开启' : 'HTTP 局域网模式'}
+              {hardware?.runtime.gatewayEnabled ? '飞牛网关已启用' : '直连模式'} ·{' '}
+              {hardware?.runtime.httpsEnabled ? '直连 HTTPS' : '直连 HTTP'}
             </div>
             <button
               type="button"

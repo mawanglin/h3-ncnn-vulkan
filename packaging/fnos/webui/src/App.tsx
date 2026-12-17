@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { api, formatBytes } from './api';
+import { api, apiUrl, formatBytes } from './api';
 import type {
   GalleryItem,
   GenerationParams,
@@ -54,6 +54,7 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [authEnabled, setAuthEnabled] = useState(false);
+  const [viaGateway, setViaGateway] = useState(false);
   const [user, setUser] = useState<string | null>(null);
   const [expectedUser, setExpectedUser] = useState('admin');
 
@@ -117,6 +118,7 @@ export default function App() {
       .then((res) => {
         setAuthenticated(res.authenticated);
         setAuthEnabled(res.authEnabled);
+        setViaGateway(Boolean(res.viaGateway));
         setUser(res.user);
         setExpectedUser(res.expectedUser);
       })
@@ -127,7 +129,7 @@ export default function App() {
     if (!authenticated) return;
     bootstrap().catch((err) => showToast(err?.message || '初始化失败', 'err'));
 
-    const es = new EventSource('/api/events');
+    const es = new EventSource(apiUrl('api/events'));
     es.addEventListener('job-update', (ev) => {
       const updated = JSON.parse((ev as MessageEvent).data) as JobItem;
       setJobs((prev) => {
@@ -209,18 +211,18 @@ export default function App() {
 
   const runningCount = jobs.filter((j) => j.status === 'running' || j.status === 'queued').length;
   const activeGpu = hardware?.activeSelection.gpu || null;
-  const navItems: { id: NavTab; label: string; icon: typeof Sparkles; badge?: number | string }[] = [
-    { id: 'studio', label: '创作台', icon: Sparkles },
-    { id: 'queue', label: '任务队列', icon: ListVideo, badge: runningCount || undefined },
-    { id: 'gallery', label: '作品库', icon: Clapperboard, badge: gallery.length || undefined },
-    { id: 'models', label: '模型中心', icon: HardDriveDownload, badge: models?.workflows.t2va ? undefined : '!' },
-    { id: 'settings', label: '显卡与设置', icon: SlidersHorizontal },
+  const navItems: { id: NavTab; label: string; shortLabel: string; icon: typeof Sparkles; badge?: number | string }[] = [
+    { id: 'studio', label: '创作台', shortLabel: '创作', icon: Sparkles },
+    { id: 'queue', label: '任务队列', shortLabel: '队列', icon: ListVideo, badge: runningCount || undefined },
+    { id: 'gallery', label: '作品库', shortLabel: '作品', icon: Clapperboard, badge: gallery.length || undefined },
+    { id: 'models', label: '模型中心', shortLabel: '模型', icon: HardDriveDownload, badge: models?.workflows.t2va ? undefined : '!' },
+    { id: 'settings', label: '显卡与设置', shortLabel: '设置', icon: SlidersHorizontal },
   ];
 
   return (
-    <div className="min-h-screen studio-surface flex flex-col lg:flex-row">
-      {/* 左侧导航栏 */}
-      <aside className="lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-black/30 backdrop-blur-xl flex flex-col justify-between">
+    <div className="min-h-screen min-h-[100dvh] studio-surface flex flex-col lg:flex-row">
+      {/* 桌面端左侧导航栏（移动端改为固定底部 Tab 栏） */}
+      <aside className="hidden lg:flex lg:w-60 shrink-0 border-r border-white/[0.07] bg-black/30 backdrop-blur-xl flex-col justify-between sticky top-0 h-screen">
         <div>
           <div className="px-5 py-4 flex items-center gap-3 border-b border-white/[0.06]">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-sky-400/20 border border-amber-400/35 flex items-center justify-center">
@@ -232,7 +234,7 @@ export default function App() {
             </div>
           </div>
 
-          <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
+          <nav className="p-3 flex flex-col gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -241,7 +243,7 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
                     active
                       ? 'bg-amber-500/14 text-amber-200 border border-amber-400/35'
                       : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
@@ -268,8 +270,8 @@ export default function App() {
           </nav>
         </div>
 
-        {/* 侧栏底部显卡摘要 */}
-        <div className="hidden lg:block p-3.5 border-t border-white/[0.06] space-y-2.5">
+        {/* 侧栏底部显卡摘要与账号状态 */}
+        <div className="p-3.5 border-t border-white/[0.06] space-y-2.5">
           <button
             type="button"
             onClick={() => setTab('settings')}
@@ -301,15 +303,21 @@ export default function App() {
 
           {authEnabled && (
             <div className="flex items-center justify-between px-1 text-[11px] text-zinc-500">
-              <span className="truncate">用户：{user}</span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                退出
-              </button>
+              <span className="truncate">{user}</span>
+              {viaGateway ? (
+                <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">
+                  飞牛网关
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  退出
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -317,36 +325,55 @@ export default function App() {
 
       {/* 主内容区 */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* 顶部遥测状态栏 */}
-        <header className="px-6 py-3 border-b border-white/[0.06] bg-black/20 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs">
-            <span className="font-semibold text-white">
+        {/* 顶部遥测状态栏（移动端兼顾品牌标识与退出登录） */}
+        <header className="sticky top-0 z-30 px-4 sm:px-6 py-3 border-b border-white/[0.06] bg-[#0a0d14]/85 backdrop-blur-xl flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 text-xs">
+            <div className="lg:hidden w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400/25 to-sky-400/20 border border-amber-400/35 flex items-center justify-center shrink-0">
+              <Film className="w-4 h-4 text-amber-400" />
+            </div>
+            <span className="font-semibold text-white truncate">
               {navItems.find((n) => n.id === tab)?.label}
             </span>
             {hardware?.system && (
-              <span className="hidden sm:inline text-zinc-500 font-mono text-[11px]">
+              <span className="hidden md:inline text-zinc-500 font-mono text-[11px]">
                 RAM 可用 {formatBytes(hardware.system.ramAvailableBytes)} / {formatBytes(hardware.system.ramTotalBytes)}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 text-[11px]">
+          <div className="flex items-center gap-2 text-[11px] shrink-0">
             <button
               type="button"
               onClick={() => setTab('settings')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-zinc-200 cursor-pointer"
             >
-              <Cpu className="w-3.5 h-3.5 text-sky-400" />
-              <span className="truncate max-w-[210px]">
+              <Cpu className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="truncate max-w-[130px] sm:max-w-[210px]">
                 {activeGpu
                   ? `${config?.gpu.mode === 'pinned' ? '固定' : '自动'} · #${activeGpu.index} ${activeGpu.name}`
                   : '无可用显卡'}
               </span>
             </button>
+            {authEnabled &&
+              (viaGateway ? (
+                <span className="lg:hidden px-2 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px]">
+                  网关
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="lg:hidden p-1.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-300 hover:text-white cursor-pointer"
+                  title="退出登录"
+                  aria-label="退出登录"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              ))}
           </div>
         </header>
 
-        <main className="flex-1 p-5 lg:p-6 overflow-y-auto">
+        <main className="flex-1 px-3.5 py-4 sm:p-5 lg:p-6 pb-24 lg:pb-6 overflow-y-auto">
           {tab === 'studio' && (
             <StudioView
               params={params}
@@ -411,10 +438,46 @@ export default function App() {
         </main>
       </div>
 
-      {/* 全局 Toast */}
+      {/* 移动端固定底部导航栏（适配安全区） */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.08] bg-[#0b0e16]/95 backdrop-blur-xl px-2 pt-1.5 pb-safe">
+        <div className="grid grid-cols-5 gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition cursor-pointer ${
+                  active ? 'text-amber-300 bg-amber-500/12' : 'text-zinc-400'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="w-5 h-5" />
+                  {item.badge !== undefined && (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono flex items-center justify-center ${
+                        item.badge === '!'
+                          ? 'bg-amber-500 text-zinc-950 font-bold'
+                          : 'bg-sky-500 text-zinc-950 font-semibold'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-medium mt-0.5">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* 全局 Toast（移动端上移避开底部导航） */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl border backdrop-blur-md ${
+          className={`fixed bottom-20 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl border backdrop-blur-md ${
             toast.tone === 'err'
               ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
               : 'bg-zinc-900/95 border-amber-400/35 text-zinc-100'

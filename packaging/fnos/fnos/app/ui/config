@@ -4,9 +4,10 @@
             "title": "@DISPLAY_NAME@",
             "icon": "images/icon_{0}.png",
             "type": "url",
-            "protocol": "http",
-            "port": "${wizard_port}",
-            "url": "/",
+            "protocol": "",
+            "gatewayPrefix": "/app/@APPNAME@",
+            "gatewaySocket": "gateway.sock",
+            "url": "/app/@APPNAME@/",
             "allUsers": false
         }
     }

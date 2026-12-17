@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   createReadStream,
   existsSync,
   mkdirSync,
@@ -145,7 +146,7 @@ function listGallery() {
       }
       return {
         filename,
-        url: `/api/outputs/${encodeURIComponent(filename)}`,
+        url: `api/outputs/${encodeURIComponent(filename)}`,
         format: extname(filename).slice(1).toLowerCase(),
         sizeBytes: st.size,
         mtime: st.mtime.toISOString(),
@@ -205,13 +206,45 @@ function loadTlsMaterial() {
   return generated;
 }
 
-async function handleRequest(req, res, isHttps) {
+function checkGatewayAccess(req) {
+  const userId = String(req.headers['x-trim-userid'] || '').trim();
+  const isAdmin = String(req.headers['x-trim-isadmin'] || '').trim().toLowerCase() === 'true';
+  const access = configStore.runtimeMeta.gatewayAccess;
+  if (access === 'all') {
+    if (!userId) return { ok: false, user: null };
+    return { ok: true, user: isAdmin ? `飞牛管理员 (${userId})` : `飞牛用户 (${userId})` };
+  }
+  if (!isAdmin) return { ok: false, user: null };
+  return { ok: true, user: userId ? `飞牛管理员 (${userId})` : '飞牛管理员' };
+}
+
+async function handleRequest(req, res, { isHttps = false, viaGateway = false } = {}) {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  const pathname = urlObj.pathname;
+  let pathname = urlObj.pathname;
   const method = req.method || 'GET';
 
-  // HTTPS 开启时，浏览器打开普通页面自动 308 跳转 HTTPS
-  if (configStore.runtimeMeta.httpsEnabled && !isHttps && !pathname.startsWith('/api/health')) {
+  if (viaGateway) {
+    // 飞牛网关（桌面图标 / FN Connect）先校验 X-Trim-* 登录态
+    const gwAuth = checkGatewayAccess(req);
+    if (!gwAuth.ok) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('当前飞牛账号无权访问 H3 Studio（请在应用设置里调整网关访问权限）。\n');
+      return;
+    }
+    const prefix = configStore.paths.gatewayPrefix;
+    if (prefix) {
+      if (pathname === prefix) {
+        res.writeHead(302, { Location: `${prefix}/${urlObj.search}` });
+        res.end();
+        return;
+      }
+      if (pathname.startsWith(`${prefix}/`)) {
+        pathname = pathname.slice(prefix.length) || '/';
+      }
+    }
+    req._gatewayUser = gwAuth.user;
+  } else if (configStore.runtimeMeta.httpsEnabled && !isHttps && !pathname.startsWith('/api/health')) {
+    // 仅直连端口开启 HTTPS 时将明文 HTTP 308 跳转到 HTTPS
     const host = req.headers.host || `localhost:${configStore.runtimeMeta.port}`;
     res.writeHead(308, { Location: `https://${host}${req.url}` });
     res.end();
@@ -220,15 +253,26 @@ async function handleRequest(req, res, isHttps) {
 
   // 健康检查与认证接口不需要登录
   if (method === 'GET' && pathname === '/api/health') {
-    sendJson(res, 200, { ok: true, version: configStore.runtimeMeta.appVersion });
+    sendJson(res, 200, { ok: true, version: configStore.runtimeMeta.appVersion, viaGateway });
     return;
   }
 
   if (method === 'GET' && pathname === '/api/auth/status') {
+    if (viaGateway) {
+      sendJson(res, 200, {
+        authenticated: true,
+        authEnabled: true,
+        viaGateway: true,
+        user: req._gatewayUser || '飞牛管理员',
+        expectedUser: auth.getUsername(),
+      });
+      return;
+    }
     const check = auth.authenticateRequest(req);
     sendJson(res, 200, {
       authenticated: check.ok,
       authEnabled: check.authEnabled,
+      viaGateway: false,
       user: check.ok ? check.user : null,
       expectedUser: auth.getUsername(),
     });
@@ -265,8 +309,8 @@ async function handleRequest(req, res, isHttps) {
     return;
   }
 
-  // 以下所有 /api/* 均需认证
-  const authResult = auth.authenticateRequest(req);
+  // 以下所有 /api/* 均需认证（飞牛网关入口已在上方通过 X-Trim-* 校验）
+  const authResult = viaGateway ? { ok: true, user: req._gatewayUser } : auth.authenticateRequest(req);
   if (!authResult.ok) {
     sendJson(res, 401, { error: '请先登录 H3 Studio' });
     return;
@@ -386,7 +430,7 @@ async function handleRequest(req, res, isHttps) {
       });
       const enriched = files.map((f) => ({
         ...f,
-        url: `/api/uploads/${encodeURIComponent(f.savedName)}`,
+        url: `api/uploads/${encodeURIComponent(f.savedName)}`,
       }));
       sendJson(res, 200, { files: enriched });
       return;
@@ -512,12 +556,12 @@ const tuneServer = (srv) => {
   return srv;
 };
 
-const httpServer = tuneServer(createHttpServer((req, res) => handleRequest(req, res, false)));
+const httpServer = tuneServer(createHttpServer((req, res) => handleRequest(req, res, { isHttps: false, viaGateway: false })));
 let mainServer = httpServer;
 
 if (configStore.runtimeMeta.httpsEnabled) {
   const { key, cert } = loadTlsMaterial();
-  const httpsServer = tuneServer(createHttpsServer({ key, cert }, (req, res) => handleRequest(req, res, true)));
+  const httpsServer = tuneServer(createHttpsServer({ key, cert }, (req, res) => handleRequest(req, res, { isHttps: true, viaGateway: false })));
   // 按首个字节区分 TLS 握手 (0x16) 与明文 HTTP：必须 pauseOnConnect + readable/read(1)，避免流进入 flowing 模式导致 TLSSocket 丢掉 ClientHello
   mainServer = createNetServer({ pauseOnConnect: true }, (socket) => {
     socket.once('readable', () => {
@@ -536,6 +580,29 @@ if (configStore.runtimeMeta.httpsEnabled) {
     });
     socket.on('error', () => socket.destroy());
   });
+}
+
+// 飞牛网关 Unix Socket（支持飞牛桌面图标与 FN Connect 外网免密访问）
+let gatewayServer = null;
+const gatewaySocketPath = configStore.paths.gatewaySocket;
+if (gatewaySocketPath) {
+  try {
+    if (existsSync(gatewaySocketPath)) unlinkSync(gatewaySocketPath);
+    gatewayServer = tuneServer(createHttpServer((req, res) => handleRequest(req, res, { isHttps: false, viaGateway: true })));
+    gatewayServer.on('error', (err) => {
+      console.error(`[gateway] socket error on ${gatewaySocketPath}: ${err.message}`);
+    });
+    gatewayServer.listen(gatewaySocketPath, () => {
+      try {
+        chmodSync(gatewaySocketPath, 0o666);
+      } catch {}
+      console.log(
+        `[gateway] listening on unix:${gatewaySocketPath} (prefix=${configStore.paths.gatewayPrefix}, access=${configStore.runtimeMeta.gatewayAccess})`,
+      );
+    });
+  } catch (err) {
+    console.error(`[gateway] failed to bind ${gatewaySocketPath}: ${err.message}`);
+  }
 }
 
 mainServer.on('error', (err) => {
@@ -560,6 +627,12 @@ function shutdown(sig) {
   for (const res of sseClients) {
     try {
       res.end();
+    } catch {}
+  }
+  if (gatewayServer) {
+    try {
+      gatewayServer.close();
+      if (gatewaySocketPath && existsSync(gatewaySocketPath)) unlinkSync(gatewaySocketPath);
     } catch {}
   }
   mainServer.close(() => process.exit(0));

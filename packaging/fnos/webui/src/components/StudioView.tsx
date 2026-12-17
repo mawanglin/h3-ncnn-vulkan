@@ -21,7 +21,7 @@ import {
   Wand2,
   Layers,
 } from 'lucide-react';
-import { api, formatBytes, formatDuration, roundH3Frames } from '../api';
+import { api, apiUrl, formatBytes, formatDuration, roundH3Frames } from '../api';
 import type {
   GenerationParams,
   HardwareState,
@@ -299,19 +299,20 @@ export function StudioView({
                   <span>点击上传首帧 / 尾帧图片（PNG / JPEG / WebP）</span>
                 </button>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {(params.keyframes || []).map((kf, idx) => (
                     <div key={kf.savedName + idx} className="relative group rounded-lg overflow-hidden border border-white/10 bg-black">
-                      <img src={kf.url} alt={kf.originalName} className="w-full h-20 object-cover" />
+                      <img src={apiUrl(kf.url)} alt={kf.originalName} className="w-full h-24 sm:h-20 object-cover" />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1.5 py-1 text-[10px] text-zinc-200 truncate">
                         {idx === 0 ? '首帧' : idx === (params.keyframes?.length || 1) - 1 ? '尾帧' : `关键帧 ${idx + 1}`}
                       </div>
                       <button
                         type="button"
                         onClick={() => removeKeyframe(idx)}
-                        className="absolute top-1 right-1 p-1 rounded-md bg-black/75 text-zinc-300 hover:text-rose-300 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                        className="absolute top-1.5 right-1.5 p-1.5 sm:p-1 rounded-md bg-black/80 text-zinc-200 hover:text-rose-300 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                        aria-label="删除关键帧"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                       </button>
                     </div>
                   ))}
@@ -452,9 +453,9 @@ export function StudioView({
 
           {/* 提示词编辑 */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label className="text-xs font-medium text-zinc-200">画面与声景提示词</label>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {PROMPT_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.name}
@@ -499,7 +500,7 @@ export function StudioView({
               })}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] text-zinc-400 mb-1">宽 × 高（须为 32 的倍数）</label>
                 <div className="flex items-center gap-1.5">
@@ -544,7 +545,7 @@ export function StudioView({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-[11px] text-zinc-400 mb-1">调度点数 (-l)</label>
                 <input
@@ -667,7 +668,7 @@ export function StudioView({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] text-zinc-400 mb-1">Rough K/V 加速模式</label>
                     <select
@@ -871,7 +872,7 @@ export function StudioView({
                   style={{ width: `${Math.max(3, activeJob.progress.percent)}%` }}
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono text-zinc-400">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2 pt-1 text-[11px] font-mono text-zinc-400">
                 <div>
                   DiT 步数：
                   <span className="text-zinc-200">
@@ -884,7 +885,7 @@ export function StudioView({
                     {activeJob.progress.secPerIt ? `${activeJob.progress.secPerIt.toFixed(2)} s/it` : '计算中…'}
                   </span>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                   预计剩余：<span className="text-amber-300">{formatDuration(activeJob.progress.etaSeconds)}</span>
                 </div>
               </div>
@@ -912,24 +913,24 @@ export function StudioView({
             <div className="bg-black relative aspect-video flex items-center justify-center">
               <video
                 key={latestCompleted.outputUrl}
-                src={latestCompleted.outputUrl!}
+                src={apiUrl(latestCompleted.outputUrl!)}
                 controls
                 loop
                 playsInline
                 className="w-full h-full object-contain"
               />
             </div>
-            <div className="p-5 space-y-3">
+            <div className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Play className="w-4 h-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-white">最新生成作品</h3>
-                  <span className="text-[11px] font-mono text-zinc-500">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Play className="w-4 h-4 text-amber-400 shrink-0" />
+                  <h3 className="text-sm font-semibold text-white shrink-0">最新生成作品</h3>
+                  <span className="text-[11px] font-mono text-zinc-500 truncate">
                     {latestCompleted.outputFilename} · {formatBytes(latestCompleted.outputSizeBytes)}
                   </span>
                 </div>
                 <a
-                  href={`${latestCompleted.outputUrl}?download=1`}
+                  href={`${apiUrl(latestCompleted.outputUrl!)}?download=1`}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.07] hover:bg-white/[0.12] text-zinc-100"
                 >
                   <Download className="w-3.5 h-3.5" />

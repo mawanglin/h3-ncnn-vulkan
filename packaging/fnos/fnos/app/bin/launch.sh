@@ -154,6 +154,9 @@ export H3_FPK_HTTPS="${H3_FPK_HTTPS:-off}"
 export H3_FPK_MODELS="${H3_FPK_MODELS:-own}"
 export H3_FPK_SOURCE="${H3_FPK_SOURCE:-}"
 export H3_FPK_HF_ENDPOINT="${H3_FPK_HF_ENDPOINT-https://hf-mirror.com}"
+export H3_FPK_GATEWAY_ACCESS="${H3_FPK_GATEWAY_ACCESS:-admin}"
+export H3_GATEWAY_SOCKET="${H3_GATEWAY_SOCKET:-${APPDEST}/gateway.sock}"
+export H3_GATEWAY_PREFIX="${H3_GATEWAY_PREFIX:-/app/h3-studio}"
 export H3_APP_VERSION="${H3_APP_VERSION:-20261210-1}"
 
 # exec 模式：供 h3-cli 在完全一致的 Vulkan 环境中运行 h3-ncnn-vulkan / vulkaninfo

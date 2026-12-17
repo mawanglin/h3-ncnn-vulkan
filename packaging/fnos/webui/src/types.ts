@@ -87,6 +87,8 @@ export interface HardwareState {
   runtime: {
     port: number;
     httpsEnabled: boolean;
+    gatewayAccess?: 'admin' | 'all';
+    gatewayEnabled?: boolean;
     modelsLocationMode: string;
     authorizedPaths: string[];
     appVersion: string;

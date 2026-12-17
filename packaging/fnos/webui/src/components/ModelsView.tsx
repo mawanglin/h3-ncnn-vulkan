@@ -145,7 +145,7 @@ export function ModelsView({ models, hardware, config, onRefresh, onConfigSaved,
         </div>
 
         {/* 工作流就绪指示 */}
-        <div className="grid grid-cols-3 gap-3 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 mt-4">
           {[
             { key: 't2va', label: 'T2VA 文生音视频', ok: models?.workflows.t2va },
             { key: 'fl2va', label: 'FL2VA 首尾帧 / 长视频', ok: models?.workflows.fl2va },

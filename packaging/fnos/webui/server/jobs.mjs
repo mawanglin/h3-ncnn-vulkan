@@ -280,7 +280,7 @@ export function createJobManager(configStore, vulkanManager, emitEvent) {
   function sanitizeJob(job) {
     return {
       ...job,
-      outputUrl: job.status === 'completed' ? `/api/outputs/${encodeURIComponent(job.outputFilename)}` : null,
+      outputUrl: job.status === 'completed' ? `api/outputs/${encodeURIComponent(job.outputFilename)}` : null,
     };
   }
 
