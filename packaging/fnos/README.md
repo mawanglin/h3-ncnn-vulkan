@@ -28,14 +28,28 @@
 | NVIDIA 驱动内核模块与用户态 Vulkan 库 | **不在** | 须与宿主机内核模块同版本，请在飞牛应用中心安装官方 NVIDIA 驱动，应用启动时自动软链接 |
 | MiniMax-H3 模型权重（128 GB–206 GB） | **不在** | 存放在共享文件夹 `H3-Studio/models` 或飞牛授权目录，卸载不会删除 |
 
+## 模型目录与授权目录
+
+- **共享文件夹（默认）**：模型存放在本应用共享文件夹 `H3-Studio/models/h3`，作品保存在 `H3-Studio/outputs/`，LoRA 保存在 `H3-Studio/loras/`，卸载应用均不会删除。
+- **授权目录**：在飞牛应用中心本应用的「设置 → 授权目录」里授权 `H3-Studio` 的**上一级目录**（例如 `/vol1/1000/Model`，推荐）或直接授权 `H3-Studio` 目录本身，并在应用设置里将“模型存放位置”选为“授权目录里的文件夹”，重启应用后模型根目录自动使用 `<授权目录>/H3-Studio`（默认子目录 `h3`）。
+- **手动拷贝模型权限**：在网页「模型中心」直接下载会自动具备正确权限；若通过 SSH 以 `root` 手动复制已有模型进授权目录，需补上飞牛 Trim-ACL：
+  ```bash
+  uid=$(id -u h3-studio)
+  find /vol1/1000/Model/H3-Studio -mindepth 1 -exec /usr/trim/bin/trimacl -m "a:u:${uid}:rwxpdDaAeEc:sfd" {} \;
+  ```
+
 ## 构建方法
 
 ```bash
 chmod +x packaging/fnos/build.sh
-packaging/fnos/build.sh
+BUILD_NUMBER=2 packaging/fnos/build.sh
 ```
 
-产物输出在 `dist/h3-studio_<版本>_amd64.fpk`。
+产物输出在 `dist/h3-studio_<版本>_amd64.fpk`。可用冒烟测试脚本验证：
+
+```bash
+bash packaging/fnos/tests/smoke_test.sh dist/h3-studio_20261210-2_amd64.fpk
+```
 
 ## 终端调试命令（SSH 登录飞牛后）
 
