@@ -183,7 +183,7 @@ function loadTlsMaterial() {
   const ips = ['127.0.0.1', '::1'];
   for (const list of Object.values(networkInterfaces())) {
     for (const iface of list || []) {
-      if (iface.address) ips.push(iface.address);
+      if (iface.address && !iface.internal && !iface.address.startsWith('fe80')) ips.push(iface.address);
     }
   }
   const hosts = ['localhost', hostname()].filter(Boolean);
@@ -505,25 +505,36 @@ function serveStatic(req, res, pathname) {
 const port = configStore.runtimeMeta.port;
 const host = process.env.H3_BIND_HOST || '0.0.0.0';
 
-const httpServer = createHttpServer((req, res) => handleRequest(req, res, false));
+const tuneServer = (srv) => {
+  srv.requestTimeout = 0; // 大文件上传、长时间 SSE 流不能被默认超时掐断
+  srv.timeout = 0;
+  srv.keepAliveTimeout = 65_000;
+  return srv;
+};
+
+const httpServer = tuneServer(createHttpServer((req, res) => handleRequest(req, res, false)));
 let mainServer = httpServer;
 
 if (configStore.runtimeMeta.httpsEnabled) {
   const { key, cert } = loadTlsMaterial();
-  const httpsServer = createHttpsServer({ key, cert }, (req, res) => handleRequest(req, res, true));
-  // 按首个字节区分 TLS 握手 (0x16) 与明文 HTTP，同端口同时处理
-  mainServer = createNetServer((socket) => {
-    socket.once('data', (chunk) => {
-      socket.pause();
-      socket.unshift(chunk);
-      if (chunk.length > 0 && chunk[0] === 0x16) {
+  const httpsServer = tuneServer(createHttpsServer({ key, cert }, (req, res) => handleRequest(req, res, true)));
+  // 按首个字节区分 TLS 握手 (0x16) 与明文 HTTP：必须 pauseOnConnect + readable/read(1)，避免流进入 flowing 模式导致 TLSSocket 丢掉 ClientHello
+  mainServer = createNetServer({ pauseOnConnect: true }, (socket) => {
+    socket.once('readable', () => {
+      const first = socket.read(1);
+      if (!first) {
+        socket.destroy();
+        return;
+      }
+      socket.unshift(first);
+      if (first[0] === 0x16) {
         httpsServer.emit('connection', socket);
       } else {
         httpServer.emit('connection', socket);
       }
       socket.resume();
     });
-    socket.on('error', () => {});
+    socket.on('error', () => socket.destroy());
   });
 }
 

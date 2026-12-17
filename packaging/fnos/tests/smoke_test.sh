@@ -129,4 +129,24 @@ PY
 curl -fsS -b "${COOKIE}" "http://127.0.0.1:${TEST_PORT}/api/models" | grep -q '"bundles"'
 echo "    models API OK"
 
+echo "==> 6. Testing same-port HTTP+HTTPS multiplexing"
+kill -TERM "${SERVER_PID}" 2>/dev/null || true
+wait "${SERVER_PID}" 2>/dev/null || true
+SERVER_PID=""
+
+sed -i 's/^H3_FPK_HTTPS=.*/H3_FPK_HTTPS=on/' "${TMP}/var/settings.env"
+H3_BIND_HOST=127.0.0.1 bash "${TMP}/target/bin/launch.sh" > "${TMP}/launch-https.log" 2>&1 &
+SERVER_PID=$!
+for i in $(seq 1 30); do
+    if curl -fsSk "https://127.0.0.1:${TEST_PORT}/api/health" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.5
+done
+curl -fsSk "https://127.0.0.1:${TEST_PORT}/api/health" | grep -q '"ok":true'
+curl -fsSk "https://127.0.0.1:${TEST_PORT}/" | grep -q "H3 Studio"
+redir_code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${TEST_PORT}/")"
+[ "${redir_code}" = "308" ] || { echo "expected 308 HTTP->HTTPS redirect, got ${redir_code}" >&2; exit 1; }
+echo "    same-port HTTP(308) + HTTPS(200) OK"
+
 echo "==> ALL SMOKE TESTS PASSED"
