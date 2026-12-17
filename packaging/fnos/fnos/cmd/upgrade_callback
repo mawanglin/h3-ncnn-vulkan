@@ -1,0 +1,4 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+fix_owner "${TRIM_PKGVAR}"
+exit 0

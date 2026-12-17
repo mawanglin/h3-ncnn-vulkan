@@ -1,0 +1,15 @@
+#!/bin/bash
+# 文件落盘后：校验内置 Node 与 h3-ncnn-vulkan 可执行，并写入向导设置。
+
+. "$(dirname "$0")/common"
+
+mkdir -p "${TRIM_PKGVAR}"
+fix_owner "${TRIM_PKGVAR}"
+
+( exec_as_app_user "${TRIM_APPDEST}/node/bin/node" --version ) >> "${LOG_FILE}" 2>&1 \
+    || fail "内置 Node 无法运行，详见 ${LOG_FILE}"
+( exec_as_app_user "${TRIM_APPDEST}/engine/h3-ncnn-vulkan" -h ) >> "${LOG_FILE}" 2>&1 \
+    || fail "内置 h3-ncnn-vulkan 引擎无法运行，详见 ${LOG_FILE}"
+
+apply_install_settings
+exit 0

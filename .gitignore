@@ -6,3 +6,4 @@ results/
 third_party/
 __pycache__/
 work/
+dist/

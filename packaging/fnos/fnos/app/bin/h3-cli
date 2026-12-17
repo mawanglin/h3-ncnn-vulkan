@@ -1,0 +1,25 @@
+#!/bin/bash
+# H3 Studio 终端命令行入口：以与应用完全一致的全显卡 Vulkan 环境运行 h3-ncnn-vulkan 或 vulkaninfo。
+# 用法：
+#   sudo /var/apps/h3-studio/target/bin/h3-cli vulkaninfo --summary
+#   sudo /var/apps/h3-studio/target/bin/h3-cli h3-ncnn-vulkan -h
+
+set -eu
+SELF="$(readlink -f "$0")"
+APPDEST="$(cd "$(dirname "${SELF}")/.." && pwd)"
+APPNAME="$(basename "$(dirname "${APPDEST}")")"
+PKGVAR="/var/apps/${APPNAME}/var"
+SHARE="/var/apps/${APPNAME}/shares"
+
+export TRIM_APPDEST="${APPDEST}"
+export TRIM_PKGVAR="${PKGVAR}"
+if [ -d "${SHARE}" ]; then
+    first_share="$(find "${SHARE}" -mindepth 1 -maxdepth 1 -type d | head -n 1 || true)"
+    [ -n "${first_share}" ] && export TRIM_DATA_SHARE_PATHS="${first_share}"
+fi
+
+if [ $# -eq 0 ]; then
+    set -- h3-ncnn-vulkan -h
+fi
+
+exec bash "${APPDEST}/bin/launch.sh" exec "$@"

@@ -1,0 +1,27 @@
+[
+    {
+        "stepTitle": "卸载 @DISPLAY_NAME@",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "模型、LoRA 与生成的视频作品保存在共享文件夹「@SHARE@」中，<b>卸载不会删除它们</b>。应用数据目录里仅包含任务记录、显卡与偏好设置、访问密码和运行日志。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_delete_data",
+                "label": "是否删除应用数据？",
+                "initValue": "false",
+                "options": [
+                    {
+                        "label": "保留，以便重新安装后继续使用",
+                        "value": "false"
+                    },
+                    {
+                        "label": "删除（不可恢复，任务历史与设置将清空）",
+                        "value": "true"
+                    }
+                ]
+            }
+        ]
+    }
+]

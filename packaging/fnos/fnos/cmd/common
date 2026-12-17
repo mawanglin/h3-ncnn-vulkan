@@ -1,0 +1,135 @@
+#!/bin/bash
+# H3 Studio 生命周期脚本公共函数。
+
+LAUNCH="${TRIM_APPDEST}/bin/launch.sh"
+LOG_FILE="${TRIM_PKGVAR}/h3-studio.log"
+PID_FILE="${TRIM_PKGVAR}/h3-studio.pid"
+SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
+AUTH_FILE="${TRIM_PKGVAR}/home/.auth.json"
+LOG_MAX_BYTES="${H3_LOG_MAX_BYTES:-$((10 * 1024 * 1024))}"
+LOG_KEEP=2
+LOG_CHECK_SECONDS="${H3_LOG_CHECK_SECONDS:-60}"
+
+log_msg() {
+    echo "$(date '+%F %T') [cmd] $*" >> "${LOG_FILE}"
+}
+
+log_is_big() {
+    [ -f "${LOG_FILE}" ] && [ "$(stat -c %s "${LOG_FILE}")" -gt "${LOG_MAX_BYTES}" ]
+}
+
+rotate_log() {
+    local i
+    for ((i = LOG_KEEP; i > 1; i--)); do
+        [ -f "${LOG_FILE}.$((i - 1))" ] && mv -f "${LOG_FILE}.$((i - 1))" "${LOG_FILE}.${i}"
+    done
+    cp -fp "${LOG_FILE}" "${LOG_FILE}.1" && : > "${LOG_FILE}"
+}
+
+rotate_log_while_running() {
+    local pid="$1" waited=0
+    while kill -0 "${pid}" 2>/dev/null; do
+        sleep 1
+        waited=$((waited + 1))
+        [ "${waited}" -ge "${LOG_CHECK_SECONDS}" ] || continue
+        waited=0
+        if log_is_big; then
+            rotate_log
+            log_msg "log rotated (exceeded ${LOG_MAX_BYTES} bytes)"
+        fi
+    done
+}
+
+fail() {
+    log_msg "ERROR: $*"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && echo "$*" > "${TRIM_TEMP_LOGFILE}"
+    exit 1
+}
+
+exec_as_app_user() {
+    if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+        exec setpriv --reuid="${TRIM_UID}" --regid="${TRIM_GID}" --init-groups -- "$@"
+    fi
+    exec "$@"
+}
+
+fix_owner() {
+    if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+        chown -R "${TRIM_UID}:${TRIM_GID}" "$@"
+    fi
+}
+
+# 防止飞牛更新安装重放首次安装向导答案覆盖现有配置与密码
+apply_install_settings() {
+    if [ -s "${SETTINGS_FILE}" ] && [ -s "${AUTH_FILE}" ]; then
+        log_msg "update / reinstall: existing settings and password preserved"
+        return 0
+    fi
+    apply_wizard_settings
+}
+
+apply_wizard_settings() {
+    local cur_port=47841 cur_user=admin cur_endpoint="https://hf-mirror.com" cur_ms="" cur_models=own cur_https=off
+    if [ -r "${SETTINGS_FILE}" ]; then
+        # shellcheck source=/dev/null
+        . "${SETTINGS_FILE}"
+        cur_port="${H3_FPK_PORT:-${cur_port}}"
+        cur_user="${H3_FPK_USER:-${cur_user}}"
+        cur_endpoint="${H3_FPK_HF_ENDPOINT-${cur_endpoint}}"
+        cur_ms="${H3_FPK_SOURCE:-}"
+        cur_models="${H3_FPK_MODELS:-${cur_models}}"
+        cur_https="${H3_FPK_HTTPS:-${cur_https}}"
+    fi
+    keep() { [ -z "$1" ] || [ "$1" = "keep" ]; }
+
+    local port="${wizard_port:-}" user="${wizard_username:-}" source="${wizard_source:-}" custom="${wizard_endpoint:-}"
+    local models="${wizard_models:-}" https="${wizard_https:-}"
+    local endpoint="${cur_endpoint}" ms="${cur_ms}"
+    keep "${port}" && port="${cur_port}"
+    keep "${user}" && user="${cur_user}"
+    keep "${models}" && models="${cur_models}"
+    keep "${https}" && https="${cur_https}"
+
+    [[ "${port}" =~ ^[0-9]+$ ]] && [ "${port}" -ge 1024 ] && [ "${port}" -le 65535 ] \
+        || fail "端口无效：${port}"
+    [[ "${user}" =~ ^[A-Za-z0-9_.-]{1,32}$ ]] || fail "用户名无效：${user}"
+    if ! keep "${source}"; then
+        endpoint=""; ms=""
+        case "${source}" in
+            hf-mirror)   endpoint="https://hf-mirror.com" ;;
+            huggingface) endpoint="" ;;
+            modelscope)  ms="modelscope" ;;
+            custom)
+                [[ "${custom}" =~ ^https?://[A-Za-z0-9._:/-]+$ ]] \
+                    || fail "自定义镜像地址无效：${custom}"
+                endpoint="${custom%/}" ;;
+            *) fail "模型下载源无效：${source}" ;;
+        esac
+    fi
+    [[ "${models}" =~ ^(own|shared)$ ]] || fail "模型目录设置无效：${models}"
+    [[ "${https}" =~ ^(on|off)$ ]] || fail "HTTPS 设置无效：${https}"
+
+    mkdir -p "${TRIM_PKGVAR}/home"
+    fix_owner "${TRIM_PKGVAR}"
+    if [ -n "${wizard_password:-}" ]; then
+        [ "${#wizard_password}" -ge 6 ] || fail "密码至少 6 位"
+        printf '%s\n' "${wizard_password}" \
+            | exec_as_app_user "${TRIM_APPDEST}/node/bin/node" "${TRIM_APPDEST}/bin/set-password.mjs" "${user}" "${AUTH_FILE}" \
+            >> "${LOG_FILE}" 2>&1 || fail "创建访问密码失败，详见 ${LOG_FILE}"
+        log_msg "access password set for user ${user}"
+    elif [ ! -s "${AUTH_FILE}" ]; then
+        fail "需要设置访问密码"
+    elif ! grep -q "\"user\": *\"${user}\"" "${AUTH_FILE}"; then
+        fail "修改用户名时需要同时输入新密码"
+    fi
+
+    {
+        echo "H3_FPK_PORT=${port}"
+        echo "H3_FPK_USER=${user}"
+        echo "H3_FPK_HF_ENDPOINT='${endpoint}'"
+        echo "H3_FPK_SOURCE='${ms}'"
+        echo "H3_FPK_MODELS=${models}"
+        echo "H3_FPK_HTTPS=${https}"
+    } > "${SETTINGS_FILE}"
+    fix_owner "${TRIM_PKGVAR}"
+}

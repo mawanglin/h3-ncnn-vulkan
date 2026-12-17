@@ -1,0 +1,11 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+
+# 运行时临时链接总是清理
+rm -rf "${TRIM_PKGVAR:?}/hostlibs" "${TRIM_PKGVAR:?}/vulkan"
+
+if [ "${wizard_delete_data:-false}" = "true" ] && [ -n "${TRIM_PKGVAR}" ]; then
+    rm -rf "${TRIM_PKGVAR:?}/home" "${TRIM_PKGVAR:?}/data" "${SETTINGS_FILE}"
+    rm -f "${LOG_FILE}" "${LOG_FILE}".[0-9]*
+fi
+exit 0
