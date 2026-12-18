@@ -16,6 +16,158 @@ import { randomUUID } from 'node:crypto';
 const HF_REPO = 'nihui-szyl/h3-ncnn';
 const MS_REPO = 'nihuisyzl/h3-ncnn';
 
+// 精选社区加速与风格 LoRA（保留原始文件名/目录名，确保 h3-ncnn-vulkan 自动识别步数与采样器预设）
+export const RECOMMENDED_LORAS = [
+  {
+    id: 'larry-turbo-v4',
+    name: 'Larry H3 Turbo V4（6 步推荐）',
+    tag: '6 步加速 · 画质稳',
+    recommended: true,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '744 MiB',
+    description: '将 49 步压缩到 6 步（提速约 8 倍），T2VA / FL2VA 通用，单文件免额外依赖，日常出片最均衡。',
+    repo: 'larryvrh/MiniMax-H3-Turbo-Lora',
+    files: [
+      {
+        remotePath: 'minimax_h3_turbo_v4_step600_ema.safetensors',
+        destKind: 'lora',
+        destRel: 'minimax_h3_turbo_v4_step600_ema.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'larry-turbo-4step',
+    name: 'Larry H3 Turbo（4 步快速）',
+    tag: '4 步加速 · 约 12x',
+    recommended: false,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '744 MiB',
+    description: '4 步高速版本，适合快速验证提示词构图与声音效果。',
+    repo: 'larryvrh/MiniMax-H3-Turbo-Lora',
+    files: [
+      {
+        remotePath: 'minimax_h3_turbo_4step_ema.safetensors',
+        destKind: 'lora',
+        destRel: 'minimax_h3_turbo_4step_ema.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'pika-4step-fl2va-lite',
+    name: 'Pika H3 Flex Turbo 4 步轻量版',
+    tag: '4 步加速 · 296 MiB',
+    recommended: true,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '296 MiB',
+    description: '超轻量 r32 加速适配器（仅 296 MiB），自动启用 Simple Euler 4 步预设，速度与体积表现极佳。',
+    repo: 'Pika-Labs/Pika-H3-Flex-Turbo-LoRA',
+    files: [
+      {
+        remotePath: 'pika_h3_flex_turbo_4step_fl2va_lite_r32.safetensors',
+        destKind: 'lora',
+        destRel: 'pika_h3_flex_turbo_4step_fl2va_lite_r32.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'pika-4step-ref2va-lite',
+    name: 'Pika H3 Flex Turbo 4 步（Ref2VA）',
+    tag: '4 步 Ref2VA',
+    recommended: false,
+    workflows: ['Ref2VA'],
+    approxSize: '296 MiB',
+    description: '专为多模态参考工作流（Ref2VA）优化的 4 步轻量加速适配器。',
+    repo: 'Pika-Labs/Pika-H3-Flex-Turbo-LoRA',
+    files: [
+      {
+        remotePath: 'pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors',
+        destKind: 'lora',
+        destRel: 'pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'pika-8step-hd-fl2va',
+    name: 'Pika H3 Flex Turbo 8 步高清版',
+    tag: '8 步高清',
+    recommended: false,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '3.7 GiB',
+    description: '8 步高清完整秩权重，在显著提速的同时保留更高画质与动作细节。',
+    repo: 'Pika-Labs/Pika-H3-Flex-Turbo-LoRA',
+    files: [
+      {
+        remotePath: 'pika_h3_flex_turbo_8step_hd_fl2va.safetensors',
+        destKind: 'lora',
+        destRel: 'pika_h3_flex_turbo_8step_hd_fl2va.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'pi-h3-4step',
+    name: 'pi-H3 4 步加速适配器',
+    tag: '4 步 · 自动补底模',
+    recommended: false,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '约 500 MiB',
+    description: '下载 4 步 pi-H3 适配器并自动补齐模型目录所需的 transformer/pi-h3.safetensors，可与 360 Orbit 叠加。',
+    repo: 'Lakonik/pi-H3',
+    files: [
+      {
+        remotePath: 'pi_h3_4step_adapter/diffusion_pytorch_model.safetensors',
+        destKind: 'lora',
+        destRel: 'pi_h3_4step_adapter/diffusion_pytorch_model.safetensors',
+      },
+      {
+        repo: HF_REPO,
+        remotePath: 'h3/transformer/pi-h3.safetensors',
+        destKind: 'model',
+        destRel: 'transformer/pi-h3.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'pi-h3-2step',
+    name: 'pi-H3 2 步极速适配器',
+    tag: '2 步极速 · 约 24x',
+    recommended: false,
+    workflows: ['T2VA', 'FL2VA'],
+    approxSize: '约 500 MiB',
+    description: '仅需 2 次 DiT 前向推理，极速草图预览（自动补齐 pi-h3.safetensors）。',
+    repo: 'Lakonik/pi-H3',
+    files: [
+      {
+        remotePath: 'pi_h3_2step_adapter/diffusion_pytorch_model.safetensors',
+        destKind: 'lora',
+        destRel: 'pi_h3_2step_adapter/diffusion_pytorch_model.safetensors',
+      },
+      {
+        repo: HF_REPO,
+        remotePath: 'h3/transformer/pi-h3.safetensors',
+        destKind: 'model',
+        destRel: 'transformer/pi-h3.safetensors',
+      },
+    ],
+  },
+  {
+    id: 'orbit-360',
+    name: '360° 环绕运镜 LoRA',
+    tag: '运镜风格 · FL2VA',
+    recommended: false,
+    workflows: ['FL2VA'],
+    approxSize: '148 MiB',
+    description: '首尾帧使用同一张主体图即可生成平滑 360° 环绕镜头（推荐 -l 29 或叠加 pi-H3 加速）。',
+    repo: 'pablodawson/MiniMax-H3-360-Orbit-LoRA',
+    files: [
+      {
+        remotePath: 'minimax_h3_flf2v_lora_v1.safetensors',
+        destKind: 'lora',
+        destRel: 'minimax_h3_flf2v_lora_v1.safetensors',
+      },
+    ],
+  },
+];
+
 // 按照 README.md 定义的 MiniMax-H3 模块化模型包
 export const MODEL_BUNDLES = [
   {
@@ -295,6 +447,7 @@ export function createModelManager(configStore, emitEvent) {
       },
       bundles,
       loras: listLoras(),
+      recommendedLoras: getRecommendedLoras(),
       download: serializeDownload(),
       weightTmpDir: configStore.get().storage.weightTmpDir,
       weightTmpBytes: getDirSize(configStore.get().storage.weightTmpDir),
@@ -338,13 +491,50 @@ export function createModelManager(configStore, emitEvent) {
 
   function detectLoraPresetHint(name) {
     const lower = name.toLowerCase();
-    if (lower.includes('pi_h3_2step') || lower.includes('pi-h3-2step')) return 'pi-H3 2 步加速（自动预设）';
-    if (lower.includes('pi_h3_4step') || lower.includes('pi-h3-4step')) return 'pi-H3 4 步加速（自动预设）';
-    if (lower.includes('pika') && lower.includes('turbo')) return 'Pika Flex Turbo（保持原文件名自动预设）';
-    if (lower.includes('turbo')) return 'Turbo 加速适配器';
-    if (lower.includes('orbit')) return '360° 环绕镜头（推荐 FL2VA，-l 29）';
+    if (lower.includes('pi_h3_2step') || lower.includes('pi-h3-2step')) return 'pi-H3 2 步加速（步数留空自动 2 步）';
+    if (lower.includes('pi_h3_4step') || lower.includes('pi-h3-4step')) return 'pi-H3 4 步加速（步数留空自动 4 步）';
+    if (lower.includes('pika_h3_flex_turbo_')) {
+      const stepHint = lower.includes('_2step_') ? '2 步' : lower.includes('_8step_') ? '8 步' : '4 步';
+      return `Pika Flex Turbo ${stepHint}加速（步数留空自动预设）`;
+    }
+    if (lower.includes('turbo') && lower.includes('v4')) return 'Larry H3 Turbo V4（步数留空自动 6 步）';
+    if (lower.includes('turbo')) return 'Turbo 加速适配器（步数留空自动 4 步）';
+    if (lower.includes('orbit') || lower.includes('flf2v')) return '360° 环绕镜头（FL2VA，推荐 -l 29）';
     if (lower.includes('swap')) return '角色替换（Ref2VA）';
     return 'H3 LoRA 适配器';
+  }
+
+  function resolveRecommendedDest(fileSpec) {
+    if (fileSpec.destKind === 'model') {
+      return join(configStore.getActiveModelDir(), fileSpec.destRel);
+    }
+    return join(configStore.paths.lorasDir, fileSpec.destRel);
+  }
+
+  function getRecommendedLoras() {
+    return RECOMMENDED_LORAS.map((item) => {
+      const installed = item.files.every((f) => {
+        const dest = resolveRecommendedDest(f);
+        try {
+          return existsSync(dest) && statSync(dest).size > 0;
+        } catch {
+          return false;
+        }
+      });
+      const primary = item.files.find((f) => f.destKind === 'lora');
+      return {
+        id: item.id,
+        name: item.name,
+        tag: item.tag,
+        recommended: item.recommended,
+        workflows: item.workflows,
+        approxSize: item.approxSize,
+        description: item.description,
+        installed,
+        loraPath: primary ? join(configStore.paths.lorasDir, primary.destRel) : '',
+        loraRel: primary ? primary.destRel : '',
+      };
+    });
   }
 
   function deleteLora(relName) {
@@ -591,12 +781,123 @@ export function createModelManager(configStore, emitEvent) {
     return false;
   }
 
+  async function startLoraDownload(loraId) {
+    if (activeDownload && activeDownload.status === 'running') {
+      throw new Error('当前已有正在进行的下载任务，请先等待完成或取消');
+    }
+    const item = RECOMMENDED_LORAS.find((r) => r.id === loraId);
+    if (!item) throw new Error(`未知 LoRA 预设：${loraId}`);
+
+    const cfg = configStore.get();
+    const source = cfg.download.source || 'hf-mirror';
+    // 社区 LoRA 托管在 Hugging Face，若全局选了 ModelScope 则自动走 hf-mirror.com
+    const hfBase =
+      source === 'huggingface'
+        ? 'https://huggingface.co'
+        : source === 'custom' && cfg.download.hfEndpoint
+          ? cfg.download.hfEndpoint
+          : 'https://hf-mirror.com';
+
+    const abortController = new AbortController();
+    activeDownload = {
+      id: randomUUID(),
+      bundleId: `lora:${loraId}`,
+      bundleName: `LoRA · ${item.name}`,
+      source: hfBase,
+      status: 'listing',
+      totalBytes: 0,
+      downloadedBytes: 0,
+      speedBps: 0,
+      currentFile: '正在查询 LoRA 文件信息…',
+      completedFiles: 0,
+      totalFiles: item.files.length,
+      startedAt: new Date().toISOString(),
+      error: null,
+      abortController,
+    };
+    emitDownload();
+
+    (async () => {
+      try {
+        // 通过 HF paths-info 查询准确文件大小
+        const resolvedFiles = [];
+        for (const f of item.files) {
+          const repo = f.repo || item.repo;
+          let size = 0;
+          try {
+            const parentDir = dirname(f.remotePath);
+            const treePath = parentDir && parentDir !== '.' ? `/${parentDir}` : '';
+            const tree = await requestJson(`${hfBase}/api/models/${repo}/tree/main${treePath}`);
+            if (Array.isArray(tree)) {
+              const hit = tree.find((e) => e.path === f.remotePath);
+              if (hit) size = Number(hit.size || hit.lfs?.size || 0);
+            }
+          } catch {}
+          resolvedFiles.push({
+            ...f,
+            size,
+            destPath: resolveRecommendedDest(f),
+            url: `${hfBase}/${repo}/resolve/main/${encodeURI(f.remotePath)}`,
+          });
+        }
+
+        activeDownload.status = 'running';
+        activeDownload.totalFiles = resolvedFiles.length;
+        activeDownload.totalBytes = resolvedFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+        emitDownload();
+
+        let speedWindowBytes = 0;
+        let lastTick = Date.now();
+
+        for (const file of resolvedFiles) {
+          if (abortController.signal.aborted) break;
+          activeDownload.currentFile = file.destRel;
+          emitDownload();
+
+          await downloadSingleFile(file.url, file.destPath, file.size, abortController.signal, (delta, isResumeSkip) => {
+            activeDownload.downloadedBytes = Math.max(0, activeDownload.downloadedBytes + delta);
+            if (!isResumeSkip) speedWindowBytes += delta;
+            const now = Date.now();
+            if (now - lastTick >= 600) {
+              activeDownload.speedBps = Math.round((speedWindowBytes * 1000) / (now - lastTick));
+              speedWindowBytes = 0;
+              lastTick = now;
+              emitDownload();
+            }
+          });
+          activeDownload.completedFiles += 1;
+          emitDownload();
+        }
+
+        if (abortController.signal.aborted) {
+          activeDownload.status = 'cancelled';
+          activeDownload.speedBps = 0;
+        } else {
+          activeDownload.status = 'completed';
+          activeDownload.speedBps = 0;
+          activeDownload.currentFile = 'LoRA 下载完成，可在创作台立即启用';
+        }
+        emitDownload();
+      } catch (err) {
+        if (activeDownload) {
+          activeDownload.status = abortController.signal.aborted ? 'cancelled' : 'failed';
+          activeDownload.error = err.message;
+          activeDownload.speedBps = 0;
+          emitDownload();
+        }
+      }
+    })();
+
+    return serializeDownload();
+  }
+
   return {
     getStatus,
     listLoras,
     deleteLora,
     clearWeightTmpDir,
     startDownload,
+    startLoraDownload,
     cancelDownload,
   };
 }

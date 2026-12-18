@@ -46,6 +46,19 @@ export function ModelsView({ models, hardware, config, onRefresh, onConfigSaved,
     }
   }
 
+  async function handleDownloadLora(loraId: string) {
+    setBusyBundle(`lora:${loraId}`);
+    try {
+      await api.downloadLora(loraId);
+      await onRefresh();
+      onToast('已启动断点续传 LoRA 下载');
+    } catch (err: any) {
+      onToast(err?.message || '启动 LoRA 下载失败', 'err');
+    } finally {
+      setBusyBundle(null);
+    }
+  }
+
   async function handleCancelDownload() {
     try {
       await api.cancelDownload();
@@ -257,6 +270,84 @@ export function ModelsView({ models, hardware, config, onRefresh, onConfigSaved,
           </div>
         ))}
       </section>
+
+      {/* 精选加速与风格 LoRA 一键下载 */}
+      {models?.recommendedLoras && models.recommendedLoras.length > 0 && (
+        <section className="glass-card rounded-2xl p-6 space-y-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <h3 className="text-base font-semibold text-white">精选加速与风格 LoRA（一键下载）</h3>
+            </div>
+            <p className="text-xs text-zinc-400 mt-1">
+              内置常用 2～8 步蒸馏加速 LoRA（自动保留官方文件名与目录结构，创作台选中并将步数留空即可自动提速 6～20 倍）。走镜像站断点续传，下载完成后直接出现在创作台快捷栏。
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {models.recommendedLoras.map((item) => (
+              <div
+                key={item.id}
+                className={`rounded-xl p-4 border flex flex-col justify-between gap-3 ${
+                  item.recommended
+                    ? 'bg-amber-500/[0.06] border-amber-400/30'
+                    : 'bg-black/30 border-white/[0.07]'
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-white">{item.name}</span>
+                      {item.recommended && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-medium">
+                          推荐
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-mono text-zinc-400">{item.approxSize}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-500/12 border border-sky-400/25 text-sky-300 text-[10px]">
+                      {item.tag}
+                    </span>
+                    {item.workflows.map((wf) => (
+                      <span
+                        key={wf}
+                        className="px-1.5 py-0.5 rounded bg-white/[0.05] text-zinc-400 text-[10px] font-mono"
+                      >
+                        {wf}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-2 leading-relaxed">{item.description}</p>
+                </div>
+                <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06]">
+                  {item.installed ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-400 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      已下载就绪
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-zinc-500">未下载</span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={Boolean(dlRunning) || busyBundle === `lora:${item.id}`}
+                    onClick={() => handleDownloadLora(item.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-45 ${
+                      item.installed
+                        ? 'bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200'
+                        : 'bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {item.installed ? '校验 / 重下' : '一键下载'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* LoRA 适配器管理 */}
       <section className="glass-card rounded-2xl p-6">

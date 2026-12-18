@@ -409,8 +409,16 @@ async function handleRequest(req, res, { isHttps = false, viaGateway = false } =
         destDir: configStore.paths.lorasDir,
         allowedExts: ['.safetensors'],
         maxFileSize: 16 * 1024 * 1024 * 1024,
+        preserveFilename: true,
       });
       sendJson(res, 200, { files, loras: models.listLoras() });
+      return;
+    }
+
+    if (method === 'POST' && pathname === '/api/loras/download') {
+      const body = await readJsonBody(req);
+      const dl = await models.startLoraDownload(body.loraId);
+      sendJson(res, 200, { download: dl });
       return;
     }
 

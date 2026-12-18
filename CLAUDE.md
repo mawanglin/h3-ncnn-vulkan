@@ -41,6 +41,7 @@ packaging/fnos/
 
 1. **飞牛网关 + FN Connect 原生支持**：`fnos/app/ui/config` 配置 `gatewayPrefix: "/app/h3-studio"`、`gatewaySocket: "gateway.sock"`、`url: "/app/h3-studio/"`；Node 服务同时监听 `${TRIM_APPDEST}/gateway.sock`（`0666`）与直连端口，网关入口校验 `X-Trim-Isadmin` / `X-Trim-Userid` 免二次登录；前端采用 `base: './'` + `apiUrl()` 相对路径解析，一套静态资源同时兼容直连 `/` 与网关 `/app/h3-studio/`。
 2. **移动端适配**：`< lg` 自动切换为固定底部 5-Tab 导航栏（适配 `safe-area-inset-bottom`）、顶部常显显卡胶囊与退出按钮、关键帧删除按钮触屏常显、窄屏单列排布、`< 640px` 表单 16px 字号防 iOS Safari 自动放大。
+3. **创作台默认值与加速 LoRA 内置下载**（`20261210-4` 起）：默认时长 `124 帧`（5.17 s），滑块上限放开至单段最大 `345 帧`（14.38 s）并配 `2.3s / 5.2s / 8.0s / 10.1s / 14.4s` 一键预设；调度点数 `-l` 默认留空（自动），挂加速 LoRA 时自动套用 2/4/6/8 步预设；模型中心内置 Larry H3 Turbo / Pika Flex Turbo / pi-H3 / 360 Orbit 一键镜像下载（保留官方文件名/目录结构，且上传 LoRA 亦保留原文件名）。
 3. **同端口 HTTP + HTTPS 复用**：在 Node 24 下必须用 `net.createServer({ pauseOnConnect: true })` 配合 `socket.once('readable', () => socket.read(1))` 窥探首字节（`0x16` 为 TLS ClientHello）。若省略 `pauseOnConnect` 或使用 `socket.once('data')`，流进入 flowing 模式会导致 `TLSSocket` 丢掉 ClientHello 而握手超时（已在 `20261210-2` 修复并写入 `smoke_test.sh`）。
 4. **大文件上传超时**：HTTP/HTTPS Server 必须设置 `requestTimeout = 0`、`timeout = 0`，避免上传大体积 LoRA/视频素材或长 SSE 连接被默认超时断开。
 5. **自签名证书 SAN**：生成 ECDSA P-256 自签名证书时过滤掉 `fe80::` IPv6 链路本地地址，只保留有效局域网/回环 IP 与主机名。

@@ -86,6 +86,11 @@ export const api = {
   },
   deleteLora: (name: string) =>
     apiFetch<{ ok: boolean; loras: LoraItem[] }>(`api/loras/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  downloadLora: (loraId: string) =>
+    apiFetch<{ download: ModelsState['download'] }>('api/loras/download', {
+      method: 'POST',
+      body: JSON.stringify({ loraId }),
+    }),
 
   uploadMedia: async (file: File) => {
     const fd = new FormData();

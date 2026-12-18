@@ -137,6 +137,19 @@ export interface LoraItem {
   presetHint: string;
 }
 
+export interface RecommendedLora {
+  id: string;
+  name: string;
+  tag: string;
+  recommended: boolean;
+  workflows: string[];
+  approxSize: string;
+  description: string;
+  installed: boolean;
+  loraPath: string;
+  loraRel: string;
+}
+
 export interface ModelBundle {
   id: string;
   name: string;
@@ -182,6 +195,7 @@ export interface ModelsState {
   };
   bundles: ModelBundle[];
   loras: LoraItem[];
+  recommendedLoras?: RecommendedLora[];
   download: DownloadState | null;
   weightTmpDir: string;
   weightTmpBytes: number;

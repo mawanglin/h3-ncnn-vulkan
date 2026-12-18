@@ -45,6 +45,14 @@ interface Props {
   onToast: (msg: string, tone?: 'ok' | 'err') => void;
 }
 
+const DURATION_PRESETS = [
+  { label: '2.3s', frames: 56 },
+  { label: '5.2s', frames: 124 },
+  { label: '8.0s', frames: 192 },
+  { label: '10.1s', frames: 243 },
+  { label: '14.4s', frames: 345 },
+];
+
 const RES_PRESETS = [
   { label: '640×352 · 快速预览', w: 640, h: 352 },
   { label: '832×480 · 标清 16:9', w: 832, h: 480 },
@@ -158,9 +166,32 @@ export function StudioView({
     onChange({ ...params, prompt: `${params.prompt}${sep}${tag}` });
   }
 
+  function isSpeedLora(name: string) {
+    const lower = name.toLowerCase();
+    return lower.includes('turbo') || lower.includes('pi_h3') || lower.includes('pi-h3');
+  }
+
   function addLora(path: string, name: string) {
     if ((params.loras || []).some((l) => l.path === path)) return;
-    onChange({ ...params, loras: [...(params.loras || []), { path, name, scale: 1.0 }] });
+    const nextLoras = [...(params.loras || []), { path, name, scale: 1.0 }];
+    const shouldAutoSteps = isSpeedLora(name) && params.steps === 50;
+    onChange({
+      ...params,
+      loras: nextLoras,
+      ...(shouldAutoSteps ? { steps: null } : {}),
+    });
+    if (shouldAutoSteps) {
+      onToast(`已启用加速 LoRA「${name}」，步数已切换为自动预设`);
+    }
+  }
+
+  function toggleQuickLora(path: string, name: string) {
+    const exists = (params.loras || []).some((l) => l.path === path);
+    if (exists) {
+      onChange({ ...params, loras: (params.loras || []).filter((l) => l.path !== path) });
+    } else {
+      addLora(path, name);
+    }
   }
 
   async function handleEstimate() {
@@ -528,32 +559,54 @@ export function StudioView({
 
               <div>
                 <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span className="text-zinc-400">帧数（24 fps）</span>
+                  <span className="text-zinc-400">视频时长 / 帧数（24 fps）</span>
                   <span className="font-mono text-amber-300">
                     {roundedFrames} 帧 · {durationSec} s
                   </span>
                 </div>
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {DURATION_PRESETS.map((dp) => {
+                    const active = roundedFrames === dp.frames;
+                    return (
+                      <button
+                        key={dp.frames}
+                        type="button"
+                        onClick={() => onChange({ ...params, frames: dp.frames })}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono border transition cursor-pointer ${
+                          active
+                            ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                            : 'bg-black/30 border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {dp.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <input
                   type="range"
                   min={22}
-                  max={243}
+                  max={345}
                   step={17}
                   value={roundedFrames}
                   onChange={(e) => onChange({ ...params, frames: Number(e.target.value) })}
-                  className="w-full accent-amber-400 cursor-pointer mt-1.5"
+                  className="w-full accent-amber-400 cursor-pointer"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] text-zinc-400 mb-1">调度点数 (-l)</label>
+                <label className="block text-[11px] text-zinc-400 mb-1">
+                  调度点数 (-l){' '}
+                  <span className="text-zinc-500">留空=自动</span>
+                </label>
                 <input
                   type="number"
                   min={2}
                   max={200}
                   value={params.steps ?? ''}
-                  placeholder="默认 50"
+                  placeholder={params.loras?.some((l) => isSpeedLora(l.name)) ? '自动（LoRA 预设）' : '自动（默认 50）'}
                   onChange={(e) =>
                     onChange({ ...params, steps: e.target.value ? Number(e.target.value) : null })
                   }
@@ -598,6 +651,58 @@ export function StudioView({
                   ))}
                 </select>
               </div>
+            </div>
+            {/* 加速 LoRA 快捷开关栏 */}
+            <div className="rounded-xl bg-black/30 border border-white/[0.06] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-zinc-400 inline-flex items-center gap-1 mr-1">
+                  <Sparkles className="w-3 h-3 text-amber-400" />
+                  LoRA 加速：
+                </span>
+                {models?.loras.length ? (
+                  models.loras.slice(0, 4).map((l) => {
+                    const active = (params.loras || []).some((x) => x.path === l.path);
+                    const shortName = l.name
+                      .replace(/\.safetensors$/i, '')
+                      .replace(/^minimax_h3_/, '')
+                      .replace(/^pika_h3_flex_/, 'pika_')
+                      .replace(/\/diffusion_pytorch_model$/i, '');
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => toggleQuickLora(l.path, l.name)}
+                        title={l.presetHint}
+                        className={`px-2 py-0.5 rounded-lg text-[11px] font-mono border transition cursor-pointer ${
+                          active
+                            ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
+                            : 'bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:border-white/20'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {shortName}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('models')}
+                    className="text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
+                  >
+                    前往模型中心一键下载 4～6 步 Turbo 加速 LoRA（提速 8～12 倍）
+                  </button>
+                )}
+              </div>
+              {models && models.loras.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('models')}
+                  className="text-[10px] text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                >
+                  管理 LoRA
+                </button>
+              )}
             </div>
           </div>
 

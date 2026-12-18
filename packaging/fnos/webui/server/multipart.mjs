@@ -6,7 +6,10 @@ import { randomUUID } from 'node:crypto';
  * 纯 Node 流式 multipart/form-data 解析器（零第三方依赖），
  * 支持大文件直接写盘（参考图片、参考视频、参考音频、LoRA .safetensors）。
  */
-export function parseMultipart(req, { destDir, maxFileSize = 10 * 1024 * 1024 * 1024, allowedExts = null } = {}) {
+export function parseMultipart(
+  req,
+  { destDir, maxFileSize = 10 * 1024 * 1024 * 1024, allowedExts = null, preserveFilename = false } = {},
+) {
   return new Promise((resolve, reject) => {
     const contentType = req.headers['content-type'] || '';
     const match = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
@@ -125,7 +128,9 @@ export function parseMultipart(req, { destDir, maxFileSize = 10 * 1024 * 1024 * 
               abort(new Error(`不支持的文件格式：${ext || '(无扩展名)'}`));
               return;
             }
-            const savedName = `${Date.now()}-${randomUUID().slice(0, 8)}-${cleanOrig}`;
+            const savedName = preserveFilename
+              ? cleanOrig
+              : `${Date.now()}-${randomUUID().slice(0, 8)}-${cleanOrig}`;
             const filePath = join(destDir, savedName);
             createdPaths.push(filePath);
             const stream = createWriteStream(filePath);
